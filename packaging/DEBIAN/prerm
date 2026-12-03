@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then
+    systemctl --global disable zorin-eq.service >/dev/null 2>&1 || true
+    # ask running instances to quit (restores each user's previous output)
+    for pid in $(pgrep -f "python3 -m zorin_eq" 2>/dev/null); do kill -TERM "$pid" 2>/dev/null || true; done
+fi
+exit 0

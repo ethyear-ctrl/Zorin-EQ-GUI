@@ -1,0 +1,4 @@
+#!/bin/sh
+# Zorin EQ launcher
+export PYTHONPATH="/usr/lib/zorin-eq${PYTHONPATH:+:$PYTHONPATH}"
+exec /usr/bin/python3 -m zorin_eq "$@"

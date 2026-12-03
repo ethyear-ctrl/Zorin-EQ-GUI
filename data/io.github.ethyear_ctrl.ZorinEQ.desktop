@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Zorin EQ
+GenericName=Equalizer
+Comment=Basic and parametric equalizer with per-output delay for PipeWire
+Exec=zorin-eq --show
+Icon=zorin-eq
+Terminal=false
+Categories=AudioVideo;Audio;Settings;
+Keywords=equalizer;eq;pipewire;audio;sound;delay;speakers;
+StartupNotify=false

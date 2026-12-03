@@ -1,0 +1,15 @@
+#!/bin/sh
+set -e
+if [ "$1" = "configure" ]; then
+    # start with every graphical session (systemd user unit)
+    systemctl --global enable zorin-eq.service >/dev/null 2>&1 || true
+    command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -q /usr/share/icons/hicolor || true
+    command -v update-desktop-database >/dev/null && update-desktop-database -q /usr/share/applications || true
+    echo "Zorin EQ: checking dependencies..."
+    if ! /usr/bin/zorin-eq --check --static; then
+        echo "Zorin EQ: WARNING - some components are missing; audio processing will not work until they are installed." >&2
+    fi
+    echo "Zorin EQ will start at your next login. To start it now (as your user, not root):"
+    echo "    systemctl --user daemon-reload && systemctl --user start zorin-eq.service"
+fi
+exit 0

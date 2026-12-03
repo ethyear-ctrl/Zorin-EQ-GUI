@@ -1,0 +1,22 @@
+[Unit]
+Description=Zorin EQ (PipeWire equalizer tray)
+Documentation=https://github.com/ethyear-ctrl/Zorin-EQ-GUI
+PartOf=graphical-session.target
+# Start once the shell (display + tray) is up, and before GNOME launches its
+# autostart apps (they start after gnome-session-initialized.target).
+After=org.gnome.Shell@x11.service org.gnome.Shell@wayland.service pipewire.service wireplumber.service
+Before=gnome-session-initialized.target
+Wants=pipewire.service wireplumber.service
+
+[Service]
+# Ready only once the tray icon exists (the app claims this bus name then).
+Type=dbus
+BusName=io.github.ethyear_ctrl.ZorinEQ.Tray
+ExecStart=/usr/bin/zorin-eq --daemon
+ExecStop=/usr/bin/zorin-eq --quit
+TimeoutStartSec=10
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=gnome-session-initialized.target graphical-session.target
