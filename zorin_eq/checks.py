@@ -86,6 +86,12 @@ def check_static():
                 ok = True
         res.append(Result("PipeWire version >= 0.3.60", ok, v or "unknown",
                           fix="upgrade PipeWire (bq_raw + delay nodes are needed)"))
+    try:
+        import numpy  # noqa: F401
+        res.append(Result("python: numpy (spectrograms)", True, "ok", fatal=False))
+    except ImportError:
+        res.append(Result("python: numpy (spectrograms)", False, "missing - meters work, spectrograms off",
+                          fatal=False, fix="sudo apt install python3-numpy"))
     for mod, pkg in (("gi", "python3-gi"), ("cairo", "python3-gi-cairo")):
         try:
             __import__(mod)
@@ -105,8 +111,9 @@ def check_session():
         return res
     res.append(Result("PipeWire daemon running", True, "connected"))
     try:
-        objs = json.loads(out)
-    except ValueError:
+        from .engine import parse_dump
+        objs = parse_dump(out)
+    except (ValueError, ImportError):
         objs = []
     clients = [o.get("info", {}).get("props", {}) for o in objs if o.get("type", "").endswith(":Client")]
     names = {c.get("application.name", "") for c in clients}

@@ -147,6 +147,40 @@ window.zoreq {{ background-color: transparent; }}
 .zoreq-panel label.zoreq-dot-warn {{ color: #f9d56e; }}
 .zoreq-panel label.zoreq-dot-error {{ color: {p['overdrive']}; }}
 .zoreq-panel label.zoreq-dot-idle {{ color: {fga(0.5)}; }}
+.zoreq-panel button.zoreq-mini, .zoreq-pop button.zoreq-mini {{ min-height: 22px; min-width: 22px; padding: 1px 3px; }}
+.zoreq-panel button.zoreq-muted, .zoreq-panel button.zoreq-muted:checked,
+.zoreq-panel button.zoreq-muted:hover {{
+  background-image: none; background-color: #e5484d; color: #ffffff;
+}}
+.zoreq-panel button.zoreq-muted label, .zoreq-panel button.zoreq-muted image {{ color: #ffffff; }}
+.zoreq-panel button.zoreq-proc {{ padding: 2px 12px; }}
+.zoreq-panel button.zoreq-link {{
+  min-height: 22px; padding: 0 6px; border-radius: 6px; font-size: 0.8em; font-weight: bold;
+  font-family: monospace; min-width: 38px;
+}}
+.zoreq-panel label.zoreq-readout {{ font-family: monospace; font-size: 0.8em; color: {fga(0.85)}; }}
+.zoreq-panel entry.zoreq-dbentry {{
+  background-color: {fga(0.1)}; color: {p['fg']}; border: none; box-shadow: none; border-radius: 6px;
+  min-height: 22px; padding: 0 4px; font-family: monospace; font-size: 0.8em;
+}}
+.zoreq-panel .zoreq-strip {{ padding: 4px 2px; border-radius: 10px; background-color: {fga(0.04)}; }}
+popover.zoreq-pop, .zoreq-panel popover {{
+  background-color: {p['bg']}; color: {p['fg']}; border: 1px solid {p['border']}; border-radius: 12px;
+}}
+popover.zoreq-pop label, .zoreq-panel popover label {{ color: {p['fg']}; }}
+popover.zoreq-pop button, .zoreq-panel popover button {{
+  background-image: none; background-color: {fga(0.1)}; color: {p['fg']}; border: none; box-shadow: none;
+}}
+popover.zoreq-pop button:checked, .zoreq-panel popover button:checked {{
+  background-image: linear-gradient(to right, {p['accent']}, {p['accent2']}); color: {p['accent_fg']};
+}}
+popover.zoreq-pop button:checked label, .zoreq-panel popover button:checked label {{ color: {p['accent_fg']}; }}
+popover button.zoreq-swatch {{ padding: 2px; min-width: 0; min-height: 0; border-radius: 6px; background: transparent; }}
+popover modelbutton {{ border-radius: 8px; padding: 4px 8px; }}
+popover modelbutton:hover {{ background-color: {fga(0.12)}; }}
+.zoreq-panel radiobutton:checked, popover radiobutton:checked {{
+  background-image: linear-gradient(to right, {p['accent']}, {p['accent2']}); color: {p['accent_fg']};
+}}
 menu, .menu, .context-menu {{ background-color: {p['bg']}; color: {p['fg']}; border-radius: 9px; }}
 menuitem:hover {{ background-color: {fga(0.12)}; }}
 """

@@ -318,10 +318,18 @@ class Panel(Gtk.Window):
         self.connect("delete-event", lambda *_: self.hide_panel() or True)
 
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin=8)
+        shell = Gtk.Box(spacing=12)
+        shell.get_style_context().add_class("zoreq-panel")
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        root.get_style_context().add_class("zoreq-panel")
         root.set_size_request(WIDTH, -1)
-        outer.add(root)
+        shell.pack_start(root, False, False, 0)
+        from .mixer import Mixer
+        self.mixer = Mixer(app)
+        mixcard = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        mixcard.get_style_context().add_class("zoreq-card")
+        mixcard.pack_start(self.mixer, True, True, 0)
+        shell.pack_start(mixcard, True, True, 0)
+        outer.add(shell)
         self.add(outer)
 
         # problems banner
@@ -352,35 +360,42 @@ class Panel(Gtk.Window):
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         card.get_style_context().add_class("zoreq-card")
         row = Gtk.Box(spacing=6)
-        row.pack_start(_label("Output", "zoreq-title"), False, False, 0)
-        self.out_combo = Gtk.ComboBoxText()
-        _ellipsize_combo(self.out_combo, 18)
-        self.out_combo.connect("changed", self._on_output_selected)
-        self.out_combo.connect("notify::popup-shown", self.on_popup_shown)
-        row.pack_start(self.out_combo, True, True, 0)
-        row.pack_start(_icon_button("list-add-symbolic", "Add a secondary output", self._on_add_output), False, False, 0)
-        self.rm_btn = _icon_button("list-remove-symbolic", "Remove this secondary output", self._on_remove_output)
+        row.pack_start(_label("Device", "zoreq-title"), False, False, 0)
+        self.dev_combo = Gtk.ComboBoxText()
+        self.dev_combo.set_tooltip_text("Devices Zorin EQ plays to; each has its own EQ, delay and faders")
+        _ellipsize_combo(self.dev_combo, 20)
+        self.dev_combo.connect("changed", self._on_device_selected)
+        self.dev_combo.connect("notify::popup-shown", self.on_popup_shown)
+        row.pack_start(self.dev_combo, True, True, 0)
+        self.add_btn = Gtk.MenuButton()
+        self.add_btn.set_image(Gtk.Image.new_from_icon_name("list-add-symbolic", Gtk.IconSize.BUTTON))
+        self.add_btn.set_tooltip_text("Add a device")
+        self.add_btn.get_style_context().add_class("zoreq-icon")
+        self.add_pop = Gtk.Popover()
+        self.add_pop.get_style_context().add_class("zoreq-pop")
+        self.add_btn.set_popover(self.add_pop)
+        self.add_btn.connect("toggled", self._fill_add_popover)
+        row.pack_start(self.add_btn, False, False, 0)
+        self.rm_btn = _icon_button("list-remove-symbolic", "Remove this device", self._on_remove_output)
         row.pack_start(self.rm_btn, False, False, 0)
         card.add(row)
 
         row = Gtk.Box(spacing=6)
-        row.pack_start(_label("Device", "zoreq-dim"), False, False, 0)
-        self.dev_combo = Gtk.ComboBoxText()
-        _ellipsize_combo(self.dev_combo, 18)
-        self.dev_combo.connect("changed", self._on_device_selected)
-        self.dev_combo.connect("notify::popup-shown", self.on_popup_shown)
-        row.pack_start(self.dev_combo, True, True, 0)
-        self.mute_btn = _icon_button("audio-volume-muted-symbolic", "Mute this output", self._on_mute, toggle=True)
-        row.pack_start(self.mute_btn, False, False, 0)
-        self.en_switch = Gtk.Switch(valign=Gtk.Align.CENTER)
-        self.en_switch.set_tooltip_text("Send audio to this output")
-        self.en_switch.connect("notify::active", self._on_enable)
-        row.pack_start(self.en_switch, False, False, 0)
-        card.add(row)
-
         self.out_status = _label("", "zoreq-small")
         self.out_status.set_ellipsize(Pango.EllipsizeMode.END)
-        card.add(self.out_status)
+        row.pack_start(self.out_status, True, True, 0)
+        # Processing / Mute toggle for the selected device
+        self.proc_btn = Gtk.ToggleButton()
+        self.proc_btn.get_style_context().add_class("zoreq-proc")
+        pb = Gtk.Box(spacing=6)
+        self.proc_icon = Gtk.Image()
+        self.proc_label = Gtk.Label()
+        pb.pack_start(self.proc_icon, False, False, 0)
+        pb.pack_start(self.proc_label, False, False, 0)
+        self.proc_btn.add(pb)
+        self.proc_btn.connect("toggled", self._on_proc_toggle)
+        row.pack_start(self.proc_btn, False, False, 0)
+        card.add(row)
 
         self.delay_scale, self.delay_spin = self._slider_row(card, "Delay", 0, 500, 0.5, "ms", self._on_delay,
                                                              spin_max=MAX_DELAY_MS)
@@ -533,13 +548,12 @@ class Panel(Gtk.Window):
             cfg = self.app.cfg
             self.t_eq.set_active(cfg.get("eq_enabled", True))
             self.t_eq.sub.set_text("On" if cfg.get("eq_enabled", True) else "Bypassed (flat)")
-            self._fill_outputs()
             self._fill_devices()
             o = self.cur_output()
             if o:
-                self.rm_btn.set_sensitive(cfg["outputs"].index(o) > 0)
-                self.en_switch.set_active(o.get("enabled", True))
-                self.mute_btn.set_active(o.get("mute", False))
+                self.rm_btn.set_sensitive(len(cfg["outputs"]) > 1)
+                self.proc_btn.set_active(not o.get("mute", False))
+                self._proc_look(not o.get("mute", False))
                 self.delay_scale.set_value(min(o["delay_ms"], 500))
                 self.delay_spin.set_value(o["delay_ms"])
                 self.pre_scale.set_value(o["preamp_db"])
@@ -560,27 +574,38 @@ class Panel(Gtk.Window):
         finally:
             self.loading = False
         self.curve.queue_draw()
-
-    def _fill_outputs(self):
-        cfg = self.app.cfg
-        self.out_combo.remove_all()
-        for i, o in enumerate(cfg["outputs"]):
-            role = "Primary" if i == 0 else f"Secondary {i}"
-            self.out_combo.append(str(i), f"{role} · {o.get('name') or o.get('target') or 'no device'}")
-        self.out_combo.set_active_id(str(min(cfg.get("selected", 0), len(cfg["outputs"]) - 1)))
+        if self.get_visible():
+            self.mixer.rebuild()
 
     def _fill_devices(self):
-        o = self.cur_output()
+        """Numbered list of the devices that have been added."""
+        cfg = self.app.cfg
+        present = {x["name"] for x in self.app.engine.snap.hardware_sinks()}
         self.dev_combo.remove_all()
-        sinks = self.app.engine.snap.hardware_sinks()
-        names = {s["name"] for s in sinks}
-        for s in sinks:
-            self.dev_combo.append(s["name"], s["desc"])
-        if o and o.get("target") and o["target"] not in names:
-            self.dev_combo.append(o["target"], f"{o.get('name') or o['target']} (not connected)")
-        if o:
-            self.dev_combo.set_active_id(o.get("target") or None)
-        self._dev_names = tuple(sorted(names))
+        for i, o in enumerate(cfg["outputs"]):
+            name = o.get("name") or o.get("target") or "no device"
+            gone = "" if o.get("target") in present else "  (not connected)"
+            self.dev_combo.append(str(i), f"{i + 1} \u00b7 {name}{gone}")
+        self.dev_combo.set_active_id(str(min(cfg.get("selected", 0), len(cfg["outputs"]) - 1)))
+        self._dev_names = tuple(sorted(present))
+
+    def _fill_add_popover(self, btn):
+        if not btn.get_active():
+            return
+        for c in self.add_pop.get_children():
+            c.destroy()
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin=6)
+        box.add(_label("Add a device", "zoreq-title"))
+        used = {o.get("target") for o in self.app.cfg["outputs"]}
+        free = [x for x in self.app.engine.snap.hardware_sinks() if x["name"] not in used]
+        for sink in free:
+            b = Gtk.ModelButton(text=f"{sink['desc']}  ({len(sink['positions'])} ch)")
+            b.connect("clicked", self._on_add_output, sink)
+            box.add(b)
+        if not free:
+            box.add(_label("Every device is already added", "zoreq-dim"))
+        box.show_all()
+        self.add_pop.add(box)
 
     def devices_maybe_changed(self):
         names = tuple(sorted(s["name"] for s in self.app.engine.snap.hardware_sinks()))
@@ -588,6 +613,10 @@ class Panel(Gtk.Window):
             self.loading = True
             self._fill_devices()
             self.loading = False
+            if self.get_visible():
+                self.mixer.rebuild()
+        elif self.get_visible():
+            self.mixer.refresh()      # master faders follow GNOME's volume slider
 
     def _build_band_rows(self, o):
         n = len(o["bands"])
@@ -658,7 +687,7 @@ class Panel(Gtk.Window):
             self.app.engine._restore_default()
             self.app.engine.poke()
 
-    def _on_output_selected(self, combo):
+    def _on_device_selected(self, combo):
         if self.loading or combo.get_active_id() is None:
             return
         self.app.cfg["selected"] = int(combo.get_active_id())
@@ -666,30 +695,9 @@ class Panel(Gtk.Window):
         self.app.save()
         self.reload()
 
-    def _on_device_selected(self, combo):
-        if self.loading:
-            return
-        o = self.cur_output()
-        name = combo.get_active_id()
-        if not o or not name or name == o.get("target"):
-            return
-        o["target"] = name
-        o["name"] = next((s["desc"] for s in self.app.engine.snap.hardware_sinks() if s["name"] == name), name)
-        self.app.engine.out_status.pop(o["id"], None)
-        self.app.save()
-        self.app.engine._reconcile()
-        self.app.engine.poke()
-        self.loading = True
-        self._fill_outputs()
-        self.loading = False
-        self.refresh_status()
-
-    def _on_add_output(self, *_):
+    def _on_add_output(self, _btn, sink):
         cfg = self.app.cfg
-        used = {o.get("target") for o in cfg["outputs"]}
-        sinks = self.app.engine.snap.hardware_sinks()
-        free = next((s for s in sinks if s["name"] not in used), sinks[0] if sinks else None)
-        o = new_output(free["name"] if free else "", free["desc"] if free else "")
+        o = new_output(sink["name"], sink["desc"])
         cfg["outputs"].append(o)
         cfg["selected"] = len(cfg["outputs"]) - 1
         self.app.save()
@@ -700,31 +708,31 @@ class Panel(Gtk.Window):
     def _on_remove_output(self, *_):
         cfg = self.app.cfg
         i = cfg.get("selected", 0)
-        if i <= 0 or i >= len(cfg["outputs"]):
+        if len(cfg["outputs"]) <= 1 or not 0 <= i < len(cfg["outputs"]):
             return
         o = cfg["outputs"].pop(i)
         self.app.engine.out_status.pop(o["id"], None)
-        cfg["selected"] = 0
+        cfg["selected"] = max(0, i - 1)
         self.app.save()
         self.app.engine._reconcile()
         self.app.engine.poke()
         self.reload()
 
-    def _on_enable(self, sw, _p):
+    def _proc_look(self, processing):
+        self.proc_label.set_text("Processing" if processing else "Muted")
+        self.proc_icon.set_from_icon_name("audio-volume-high-symbolic" if processing else
+                                          "audio-volume-muted-symbolic", Gtk.IconSize.BUTTON)
+        ctx = self.proc_btn.get_style_context()
+        (ctx.remove_class if processing else ctx.add_class)("zoreq-muted")
+        self.proc_btn.set_tooltip_text("Click to mute this device" if processing else "Click to resume processing")
+
+    def _on_proc_toggle(self, btn):
+        self._proc_look(btn.get_active())
         if self.loading:
             return
-        o = self.cur_output()
-        o["enabled"] = sw.get_active()
-        self.app.engine.out_status.pop(o["id"], None)
-        self.app.save()
-        self.app.engine._reconcile()
+        self.cur_output()["mute"] = not btn.get_active()
+        self._changed()
         self.app.engine.poke()
-        self.refresh_status()
-
-    def _on_mute(self, btn):
-        if not self.loading:
-            self.cur_output()["mute"] = btn.get_active()
-            self._changed()
 
     def _on_delay(self, v):
         self.cur_output()["delay_ms"] = round(v, 2)
@@ -825,6 +833,7 @@ class Panel(Gtk.Window):
         self.app.engine.fast_poll = True
         self.app.engine.poke()
         self.banner.set_visible(bool(self.app.problems))
+        self.mixer.start()
         self._place(geom)
         self.show()
         self.present_with_time(Gtk.get_current_event_time() or 0)
@@ -859,6 +868,7 @@ class Panel(Gtk.Window):
         self.move(x, y)
 
     def hide_panel(self):
+        self.mixer.stop()
         if self.get_visible():
             self.hide()
             self.hidden_at = time.monotonic()

@@ -2,9 +2,8 @@
 
 Taps the default output's monitor with pw-record. The tap is passive, so it
 never keeps a device awake (no extra power drain when nothing plays) and adds
-nothing to the audio path. It uses the application id GNOME's own volume
-control uses for its level bars, so the shell doesn't show the
-"microphone in use" indicator for a speaker-monitor tap.
+nothing to the audio path. It is an internal stream (Stream/Input/Audio/Internal),
+so GNOME neither lists it nor shows the "microphone in use" indicator.
 """
 import array
 import math
@@ -29,7 +28,7 @@ class PeakMeter:
         if self.proc:
             return
         props = ("{ stream.capture.sink = true node.passive = true node.dont-reconnect = false "
-                 "media.role = Production application.id = org.gnome.VolumeControl "
+                 "media.class = \"Stream/Input/Audio/Internal\" "
                  "application.name = \"Zorin EQ level meter\" node.name = zoreq_meter "
                  "node.description = \"Zorin EQ level meter\" }")
         try:

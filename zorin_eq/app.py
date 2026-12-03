@@ -14,6 +14,8 @@ from .engine import Engine  # noqa: E402
 from .meter import PeakMeter  # noqa: E402
 
 APP_ID = "io.github.ethyear_ctrl.ZorinEQ"
+if os.environ.get("ZOREQ_NS"):   # isolated test instance next to a running one
+    APP_ID += ".ns" + os.environ["ZOREQ_NS"]
 
 
 class ZorinEQApp(Gtk.Application):
@@ -38,6 +40,8 @@ class ZorinEQApp(Gtk.Application):
         Gtk.Application.do_startup(self)
         self.hold()
         self.cfg = config.load()
+        if os.environ.get("ZOREQ_NS"):
+            self.cfg["route_default"] = False     # never steal the live default output in tests
         self.pal = theme.palette()
         css = Gtk.CssProvider()
         css.load_from_data(theme.gtk_css(self.pal).encode())
